@@ -1,0 +1,48 @@
+PARKGUARD AI - SOLUTION APPROACH EXPLANATION
+===========================================
+
+1. OVERVIEW & METHODOLOGY
+-------------------------
+On-street illegal parking chokes Bengaluru's intersections and carriageways, but historical enforcement remains patrol-based and reactive. Our solution, ParkGuard AI, introduces an analytical, AI-driven parking intelligence framework for the Bengaluru Traffic Police (BTP) using the Theme 1 violations dataset. 
+
+Our approach is built on three core pillars:
+1. Spatial Hotspot Identification (with corrected DBSCAN haversine clustering).
+2. Congestion Quantification (using a custom Carriageway Blockage Index).
+3. Targeted Enforcement Priority Ranking (enabling optimized resource deployment).
+
+2. ADVANCED DATA CLEANING & BIAS CORRECTION
+-------------------------------------------
+- Noise Filtering: We drop 100% empty columns (description, closed_datetime, action_taken_timestamp). Duplicate and rejected challans are filtered out, leaving over 240,000+ valid records.
+- Critical Hour-of-Day Upload Bias: We identified a massive upload bias in the datetime fields. Violation logs peak heavily between 3 AM - 5 AM and late at night. This does not represent traffic peaks, but rather when officers sync/upload their batch logs at the end of shifts. Raw hour data is thus excluded from model features to prevent overfitting and representational errors.
+- Bounding Box Validation: Coordinates are filtered strictly to Bengaluru's boundary coordinates (LAT: 12.80 - 13.30, LON: 77.40 - 77.80) to eliminate outliers.
+
+3. FEATURE ENGINEERING & SPATIAL LOOKUPS
+----------------------------------------
+- KDTree Nearest-Junction Mapping: Almost 49.5% of the violation rows lack named junction mappings (marked "No Junction"). Instead of throwing this data away, we use a fast BallTree haversine lookup to map every coordinate to its closest named BTP junction. This ensures 100% data utilization.
+- Carriageway Blockage Index (CBI): Since external traffic speed datasets are forbidden, we derive a blockage proxy:
+    CBI = Violation Type Severity Weight x Vehicle Risk Weight
+  Double-parked heavy trucks get maximum weights, while scooters get lower weights, accurately reflecting their physical road footprint.
+- Repeat Offender Flag: Vehicles with multiple violations in the dataset are flagged as repeat offenders.
+
+4. SPATIAL HOTSPOT MODELING (DBSCAN)
+------------------------------------
+- Corrected Clustering Radius: Baseline implementations often apply Euclidean degree distances directly into haversine metrics, causing clusters to span over 19 km. We corrected this using precise radian scaling for the haversine formula:
+    eps = Distance in km / 6371.0
+  Our search radius is set to exactly 300 meters (eps = 0.000047 radians) with a density threshold of 50 violations.
+- Priority Score: Hotspots are ranked using a multi-metric normalized score:
+    Priority = 0.40 x Volume + 0.35 x CBI + 0.25 x Junction Proximity
+
+5. VISUALIZATION & OPERATIONAL ENFORCEMENT
+------------------------------------------
+We package our solution into a Streamlit Web Application displaying:
+1. Folium interactive heatmap and ranked hotspot circles.
+2. Custom MapmyIndia / Mappls integration permitting raster map tiles overlays with credentials.
+3. An interactive Tactical Enforcement card showing patrol suggestions.
+4. Plotly deep-dive charts (CBI per junction, vehicle violation splits, monthly growth, and offender ratios).
+
+6. CODE ARTIFACTS
+-----------------
+- data_pipeline.py: Cleans data and maps GPS coordinates to nearest junctions.
+- hotspot_model.py: Executes DBSCAN haversine clustering and priority scores.
+- app.py: Streamlit dashboard UI code.
+- requirements.txt: Python package dependency file.

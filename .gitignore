@@ -1,0 +1,10 @@
+# Large datasets (exceeding GitHub's 100MB file limit)
+data_clean.csv
+data_annotated.csv
+
+# Temporary / Generated files
+temp_map.html
+*.log
+__pycache__/
+.streamlit/cache/
+.streamlit/static/
